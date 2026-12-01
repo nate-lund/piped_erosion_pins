@@ -105,6 +105,131 @@ dtest = data.frame(
   mutate(
     dt = end - start
   )
+```
+
+
+```{r}
+# Gross plots
+
+# Pull simulated data values over the simulated data ranges
+sets = c("gross_volume", "gross_erosion", "error", "total") 
+
+# Loop for each variable of interest
+for(j in sets){
+  
+  # Prep datatable
+  dj = dtest %>% 
+  mutate(
+    pos = NA,
+    neg = NA
+  )
+  
+  # Compute a difference, dz
+  dfigj$diff = c(0, diff(dfigure[[j]]))
+  
+  # Loop for each row in the dtest table
+  for(i in 1:sim_times){
+    
+    signs = dfigj %>%
+    # Filter for the time range
+    filter(time >= dtest[[i, "start"]] & 
+             time <= dtest[[i, "end"]]) %>% 
+    
+    # Sum pos and neg values
+    summarize(
+      gross_pos = sum(diff[diff >= 0]),
+      gross_neg = sum(diff[diff < 0])
+    )
+  
+  dj[[i, "pos"]] = signs$gross_pos
+  dj[[i, "neg"]] = signs$gross_neg
+
+    
+  }
+
+  # Return the a new dataset
+  dj = dj %>% mutate(
+    dzg = pos + neg,
+    
+    # Log transform dt and dzdt
+    log_dt = log(dt),
+    log_pos = log(abs(pos) + 0.0001),
+    log_neg = log(abs(neg) + 0.0001),
+    log_dzg = log(abs(dzg) + 0.0001)
+
+    )
+  
+  
+  
+  
+  # Non-log computations
+  # Compute intercept
+  lm = lm(data = dj, dzg ~ dt)
+  rate = tidy(lm)$estimate
+
+  plotj <- ggplot(data = dj, aes(x = dt, y = dzg)) +
+    geom_point() +
+    geom_point(aes(y = pos), color = "blue4") +
+    geom_point(aes(y = neg), color = "red4") +
+    geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
+    
+    geom_hline(yintercept = eros_rate * time_steps) +
+    scale_y_continuous(name = "dpos + dneg") +
+    scale_x_continuous(name = "measurement period") +
+    labs(
+      title = j,
+      subtitle = paste0("Intercept: ", round(rate[1], 4), " | Slope: ", round(rate[2], 3))
+    )
+  plotj
+  
+  
+  
+  
+  # Log computations
+  # Compute intercept and slope
+  # Mean (regular lm)
+  lm_log = lm(data = dj, log_dzg ~ log_dt)
+  log_coef = tidy(lm_log)$estimate
+  
+  # Median
+  med_log <- rq(data = dj, log_dzg ~ log_dt, tau = 0.5)
+  log_med_coef = coef(med_log)
+  
+  # Plot
+  plotj2 = ggplot(data = dj, mapping = aes(x = log_dt, y = log_dzg)) +
+    geom_point() +
+    geom_point(aes(y = log_pos), color = "blue4") +
+    geom_point(aes(y = log_neg), color = "red4") +
+    
+    geom_smooth(method = "lm", formula = y ~ x, se = FALSE) + # Mean
+    geom_quantile(quantiles = 0.5, formula = y ~ x, color = "firebrick") + # Median
+    
+    scale_y_continuous(name = "log rate of elevation change") +
+    scale_x_continuous(name = "log measurement period") +
+    labs(
+      title = j,
+      subtitle = paste0("Mean - Intercept: ", round(log_coef[[1]], 3),
+                        " | Slope: ", round(log_coef[[2]], 4),
+                        "\n Median - Intercept: ", round(log_med_coef[[1]], 3),
+                        " | Slope: ", round(log_med_coef[[2]], 4))
+    )
+  
+    # Make global variables
+  assign(paste0(j, "_data_gross"), dj)
+  assign(paste0(j, "_plot_gross"), plotj)
+  assign(paste0(j, "_plot2_gross"), plotj2)
+  
+}
+
+plot_grid(total_plot_gross, gross_volume_plot_gross, gross_erosion_plot_gross, error_plot_gross, cols = 2)
+plot_grid(total_plot2_gross, gross_volume_plot2_gross, gross_erosion_plot2_gross, error_plot2_gross, cols = 2)
+
+
+```
+
+
+```{r}
+# Net plots
 
 # Pull simulated data values over the simulated data ranges
 sets = c("gross_volume", "gross_erosion", "error", "total") 
@@ -148,7 +273,8 @@ for(j in sets){
 
   plotj <- ggplot(data = dj) +
     geom_point(aes(x = dt, y = dzdt)) +
-    geom_hline(yintercept = eros_rate) +
+    geom_hline(yintercept = rate, linetype = 1) + # Plot fit intercept 
+    geom_hline(yintercept = eros_rate, linetype = 2) + # Plot erosion rate
     scale_y_continuous(name = "rate of elevation change") +
     scale_x_continuous(name = "measurement period") +
     labs(

@@ -82,6 +82,30 @@ sadler_plots = function(data){
       geom_abline(slope = -1, intercept = log(abs(eros_rate)), linetype = 2) +
       geom_abline(slope = -0.5, intercept = log(abs(eros_rate)), linetype = 3) +
       
+      theme(legend.position = "right",
+            panel.grid.major.x = element_line(color = "white"),
+            panel.grid.major.y = element_blank(),
+            panel.grid.minor = element_blank(),
+            panel.background = element_blank(),
+            text = element_text(family = "sans"),
+            panel.border = element_rect(color = "black", fill = NA, linewidth = 0.5),
+            
+            strip.background = element_rect(
+              fill = "white",   # or any color
+              color = "white",  # border color
+              linewidth = 0.5
+            ),
+            strip.placement = "outside",
+            strip.text = element_text(
+              family = "sans",
+              size = 12,
+              color = "black",
+              hjust = 0,   # left
+              vjust = 0  # vertical centering
+              
+            )
+            ) +
+      
       scale_y_continuous(name = "log rate of elevation change") +
       scale_x_continuous(name = "log measurement period") +
       labs(
